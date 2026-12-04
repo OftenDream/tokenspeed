@@ -79,7 +79,7 @@ def _apply_penalties_logit_bias_kernel(
 
     # Elide the candidate pointer at compile time for ordinary sampling.
     if candidates_ptr is not None and NUM_TOKENS_PER_REQ > 1:  # noqa: SIM102
-        if freq != 0.0 or presence != 0.0 or rep != 1.0:
+        if (freq != 0.0) | (presence != 0.0) | (rep != 1.0):
             # Column zero anchors the window. Row j predicts after drafts 1..j.
             chain = candidates_ptr + req_row.to(tl.int64) * candidate_row_stride
             for j in range(1, row % NUM_TOKENS_PER_REQ + 1):

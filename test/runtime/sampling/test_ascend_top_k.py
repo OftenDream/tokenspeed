@@ -236,13 +236,20 @@ def test_ascend_fused_penalties_match_full_backend(tokens_per_req):
             replayed = backend._apply_penalties_and_bias_for_indices(
                 logits, indices, candidates=candidates
             )
-        for token in (2, 1):
-            candidates[:, 1:].fill_(token)
+        # Reuse one graph and address across repeated, mixed and original drafts.
+        mixed = torch.arange(
+            candidates.numel(), device=candidates.device, dtype=candidates.dtype
+        ).reshape_as(candidates)
+        draft_windows = (torch.full_like(candidates, 2), mixed, candidates.clone())
+        for step, drafts in enumerate(draft_windows):
+            candidates.copy_(drafts)
             graph.replay()
             reference = FullSamplingBackendBase._apply_penalties_and_bias_for_indices(
                 backend, logits, indices, candidates=candidates
             )
             assert torch.equal(replayed.view(torch.int32), reference.view(torch.int32))
-            if token == 2:
+            if step < 2:
                 assert not torch.equal(replayed, actual)
+            else:
+                assert torch.equal(replayed, actual)
         torch.testing.assert_close(logits, original, rtol=0, atol=0)
